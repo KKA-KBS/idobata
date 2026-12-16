@@ -145,12 +145,11 @@ const Header: React.FC = () => {
           </Sheet>
         </div>
       </div>
-      {session ? (
+      {/* 一般ユーザーにはログインを意識させないため、管理者にだけ出す */}
+      {session?.role === "tenant-admin" ? (
         <div className="flex justify-end items-center gap-4 px-6 pb-3 text-sm text-[#27272A]">
           <span>{session.displayName}</span>
-          {session.role === "tenant-admin" ? (
-            <a href="/admin">管理画面</a>
-          ) : null}
+          <a href="/admin">管理画面</a>
           {session.count > 1 ? (
             <a href={`/session?switch=1&return=${returnTo}`}>切り替える</a>
           ) : null}
