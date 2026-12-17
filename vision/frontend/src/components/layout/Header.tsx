@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   BookOpen,
   HeartHandshake,
   Home,
@@ -41,10 +42,20 @@ const NAV_ITEMS = [
   },
 ];
 
+// プラットフォームは同じ親ドメインの platform.{domain} にある（idobata.{domain} → platform.{domain}）。
+// ローカル起動のようにサブドメインが無いときは戻り先が分からないので出さない。
+function platformHome(tenantId: string | null | undefined): string | null {
+  if (!tenantId || typeof window === "undefined") return null;
+  const parts = window.location.hostname.split(".");
+  if (parts.length < 3) return null;
+  return `${window.location.protocol}//platform.${parts.slice(1).join(".")}/${encodeURIComponent(tenantId)}`;
+}
+
 const Header: React.FC = () => {
   const location = useLocation();
   const { siteConfig, loading } = useSiteConfig();
   const session = useSession();
+  const home = platformHome(session?.tenantId);
   const returnTo = encodeURIComponent(
     typeof window === "undefined" ? "" : window.location.href
   );
@@ -83,6 +94,17 @@ const Header: React.FC = () => {
 
         {/* PCナビゲーション */}
         <nav className="hidden md:flex gap-3">
+          {home ? (
+            <a
+              href={home}
+              className="flex flex-col items-center gap-1 group w-[58px]"
+            >
+              <ArrowLeft className="w-5 h-5 text-[#60A5FA] group-hover:text-[#60A5FA] stroke-[1.67]" />
+              <span className="text-[10px] font-bold tracking-wider text-[#27272A] whitespace-nowrap">
+                みんなの声
+              </span>
+            </a>
+          ) : null}
           {NAV_ITEMS.map(({ label, icon: Icon, to }) => (
             <Link
               key={label}
@@ -140,6 +162,15 @@ const Header: React.FC = () => {
                     </Link>
                   </SheetClose>
                 ))}
+                {home ? (
+                  <a
+                    href={home}
+                    className="flex items-center gap-3 text-base font-bold tracking-[0.025em] text-[#27272A] hover:text-[#2D80FF] leading-8"
+                  >
+                    <ArrowLeft className="w-8 h-8 stroke-2 text-[#60A5FA]" />
+                    みんなの声に戻る
+                  </a>
+                ) : null}
               </nav>
             </SheetContent>
           </Sheet>
