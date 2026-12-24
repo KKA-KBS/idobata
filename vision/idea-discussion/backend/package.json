@@ -6,12 +6,13 @@
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "build": "tsc",
-    "start": "node build/server.js",
+    "start": "node server.js",
     "dev": "nodemon --exec npx ts-node server.js",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "migrate-themes": "node scripts/migrateToThemes.js"
+    "migrate-themes": "node scripts/migrateToThemes.js",
+    "test:mutation": "stryker run"
   },
   "keywords": [],
   "author": "",
@@ -20,29 +21,34 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.670.0",
     "@aws-sdk/client-s3": "^3.670.0",
-    "axios": "^1.9.0",
+    "axios": "^1.22.0",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^5.1.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.13.2",
-    "multer": "^1.4.5-lts.2",
-    "openai": "^4.93.0",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "openai": "^4.104.0",
     "p-limit": "^6.2.0",
-    "socket.io": "^4.8.1",
-    "uuid": "^11.1.0"
+    "socket.io": "^4.8.4",
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.5",
     "@types/node": "^20.11.5",
-    "nodemon": "^3.1.9",
-    "socket.io-client": "^4.8.1",
+    "mongodb-memory-server-core": "^12.1.0",
+    "nodemon": "^3.1.14",
+    "socket.io-client": "^4.8.3",
+    "supertest": "^7.3.2",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3",
-    "vitest": "^3.1.2"
+    "vitest": "^4.1.12"
   }
 }

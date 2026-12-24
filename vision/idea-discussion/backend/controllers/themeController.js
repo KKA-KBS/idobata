@@ -76,6 +76,19 @@ export const getThemeById = async (req, res) => {
   }
 };
 
+// 一意のインデックス（title・slug）に当たったときの MongoDB の重複エラーを、
+// 500 ではなく入力の誤りとして 400 で返す。事前の確認をすり抜けた同時の作成も、ここで受ける
+const duplicateKeyResponse = (res, error) => {
+  if (error?.code !== 11000) return null;
+  // インデックスは tenantId との組なので、利用者が直せる項目のほうを返す
+  const field =
+    Object.keys(error.keyPattern ?? {}).find((key) => key !== "tenantId") ??
+    "key";
+  return res
+    .status(400)
+    .json({ message: `A theme with this ${field} already exists` });
+};
+
 export const createTheme = async (req, res) => {
   const {
     title,
@@ -111,6 +124,7 @@ export const createTheme = async (req, res) => {
     const savedTheme = await theme.save();
     return res.status(201).json(savedTheme);
   } catch (error) {
+    if (duplicateKeyResponse(res, error)) return;
     console.error("Error creating theme:", error);
     return res
       .status(500)
@@ -163,11 +177,12 @@ export const updateTheme = async (req, res) => {
             ? disableNewComment
             : theme.disableNewComment,
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     return res.status(200).json(updatedTheme);
   } catch (error) {
+    if (duplicateKeyResponse(res, error)) return;
     console.error(`Error updating theme ${themeId}:`, error);
     return res
       .status(500)

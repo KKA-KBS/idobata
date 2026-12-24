@@ -27,11 +27,11 @@ export default class S3StorageService extends StorageServiceInterface {
    * ファイルを保存する
    * @param {Object} file - Multerのファイルオブジェクト
    * @param {string} destination - 保存先のプレフィックス（prefix の下）
+   * @param {string} extension - 付ける拡張子。クライアントが送ったファイル名からは取らない
    * @returns {Promise<string>} 保存したオブジェクトのキー
    */
-  async saveFile(file, destination) {
-    const fileExt = path.extname(file.originalname).toLowerCase();
-    const key = `${this.prefix}/${destination}/${uuidv4()}${fileExt}`;
+  async saveFile(file, destination, extension) {
+    const key = `${this.prefix}/${destination}/${uuidv4()}${extension}`;
 
     try {
       await this.client.send(
@@ -39,7 +39,9 @@ export default class S3StorageService extends StorageServiceInterface {
           Bucket: this.bucket,
           Key: key,
           Body: await fs.readFile(file.path),
-          ContentType: file.mimetype,
+          // 配信するときの Content-Type になる。クライアントの申告（file.mimetype）ではなく、
+          // verifyImageFile が中身から判定した形式を使う
+          ContentType: file.detectedType.mime,
         })
       );
     } finally {

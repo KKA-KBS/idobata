@@ -9,6 +9,9 @@ function readOidcClaims(header) {
 }
 
 async function userFromAlb(req) {
+  // ALB のヘッダーを信用するのは、ALB の後ろで動き、必ず認証がかかる入口から来たときだけ
+  if (!process.env.MEMBERSHIPS_TABLE || !req.adminEntry) return null;
+
   const oidc = req.headers["x-amzn-oidc-data"];
   if (typeof oidc !== "string" || !oidc.includes(".")) return null;
 
@@ -85,7 +88,8 @@ export const protect = async (req, res, next) => {
 /** admin ミドルウェアと同じ基準で、リクエストが管理者のものか判定する */
 export const isAdminRequest = (req) => {
   if (process.env.MEMBERSHIPS_TABLE) {
-    return req.tenantRole === "tenant-admin";
+    // /api/* からの要求は、どんなヘッダーが付いていても管理者として扱わない
+    return req.adminEntry === true && req.tenantRole === "tenant-admin";
   }
   return !!(req.user && req.user.role === "admin");
 };

@@ -10,27 +10,51 @@ import {
   triggerVisualReportGeneration,
   updateQuestionVisibility,
 } from "../controllers/questionController.js";
-import { admin } from "../middleware/authMiddleware.js";
+import { admin, protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router({ mergeParams: true });
 
 router.get("/", getQuestionsByTheme);
 
-router.patch("/:questionId/visibility", admin, updateQuestionVisibility);
+router.patch(
+  "/:questionId/visibility",
+  protect,
+  admin,
+  updateQuestionVisibility
+);
 
 router.get("/:questionId/details", getQuestionDetails);
 
-router.post("/:questionId/generate-policy", triggerPolicyGeneration);
+router.post(
+  "/:questionId/generate-policy",
+  protect,
+  admin,
+  triggerPolicyGeneration
+);
 
-router.post("/:questionId/generate-digest", triggerDigestGeneration);
+router.post(
+  "/:questionId/generate-digest",
+  protect,
+  admin,
+  triggerDigestGeneration
+);
 
 router.post(
   "/:questionId/generate-visual-report",
+  protect,
+  admin,
   triggerVisualReportGeneration
 );
-router.post("/:questionId/generate-report", triggerReportGeneration);
+router.post(
+  "/:questionId/generate-report",
+  protect,
+  admin,
+  triggerReportGeneration
+);
 router.post(
   "/:questionId/generate-debate-analysis",
+  protect,
+  admin,
   triggerDebateAnalysisGeneration
 );
 

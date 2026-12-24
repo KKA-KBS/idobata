@@ -1,5 +1,5 @@
 # Stage 1: Build Backend Server
-FROM node:20-alpine AS backend-builder
+FROM node:24-alpine AS backend-builder
 WORKDIR /app
 
 # Copy root package files and relevant workspace package.json files
@@ -16,10 +16,10 @@ RUN npm install --workspace=idobata-idea-discussion-backend
 WORKDIR /app/vision/idea-discussion/backend
 # Copy the backend source code
 COPY ./vision/idea-discussion/backend ./
-RUN npm run build
+# No build step: the backend runs its JavaScript sources directly (`npm start` = `node server.js`)
 
 # Stage 2: Final Production/Development Image
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 WORKDIR /app
 
 # Copy installed node_modules from the first stage
@@ -36,7 +36,7 @@ EXPOSE 3000
 CMD ["npm", "start"]
 
 # Development stage for hot-reload
-FROM node:20-alpine AS development
+FROM node:24-alpine AS development
 WORKDIR /app
 
 # Copy installed node_modules from the first stage

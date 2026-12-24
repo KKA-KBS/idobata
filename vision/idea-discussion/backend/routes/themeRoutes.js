@@ -7,7 +7,7 @@ import {
   getThemeDetail,
   updateTheme,
 } from "../controllers/themeController.js";
-import { admin } from "../middleware/authMiddleware.js";
+import { admin, protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
@@ -17,10 +17,10 @@ router.get("/:themeId", getThemeById);
 
 router.get("/:themeId/detail", getThemeDetail);
 
-router.post("/", admin, createTheme);
+router.post("/", protect, admin, createTheme);
 
-router.put("/:themeId", admin, updateTheme);
+router.put("/:themeId", protect, admin, updateTheme);
 
-router.delete("/:themeId", admin, deleteTheme);
+router.delete("/:themeId", protect, admin, deleteTheme);
 
 export default router;

@@ -1,14 +1,15 @@
 import mongoose from "mongoose";
+import { isAdminRequest } from "../middleware/authMiddleware.js";
 import ChatThread from "../models/ChatThread.js";
 import Like from "../models/Like.js";
 import Problem from "../models/Problem.js";
 import QuestionLink from "../models/QuestionLink.js";
 import ReportExample from "../models/ReportExample.js";
-import { isAdminRequest } from "../middleware/authMiddleware.js";
 import SharpQuestion, {
   VISIBLE_QUESTION_FILTER,
 } from "../models/SharpQuestion.js";
 import Solution from "../models/Solution.js";
+import { withoutSourceOrigin } from "../models/publicFields.js";
 import { getDebateAnalysis } from "../services/debateAnalysisGenerator.js";
 import { getVisualReport as getQuestionVisualReport } from "../services/questionVisualReportGenerator.js";
 import { generateDebateAnalysisTask } from "../workers/debateAnalysisGenerator.js";
@@ -28,10 +29,7 @@ export const getQuestionDetails = async (req, res) => {
   try {
     const question = await SharpQuestion.findById(questionId);
     // 非表示の重要論点は公開画面から直接URLで開かれても見せない
-    if (
-      !question ||
-      (question.isVisible === false && !isAdminRequest(req))
-    ) {
+    if (!question || (question.isVisible === false && !isAdminRequest(req))) {
       return res.status(404).json({ message: "Question not found" });
     }
 
@@ -66,7 +64,7 @@ export const getQuestionDetails = async (req, res) => {
           (link) => link.linkedItemId.toString() === problem._id.toString()
         );
         return {
-          ...problem,
+          ...withoutSourceOrigin(problem),
           relevanceScore: link?.relevanceScore || 0,
         };
       })
@@ -78,7 +76,7 @@ export const getQuestionDetails = async (req, res) => {
           (link) => link.linkedItemId.toString() === solution._id.toString()
         );
         return {
-          ...solution,
+          ...withoutSourceOrigin(solution),
           relevanceScore: link?.relevanceScore || 0,
         };
       })
@@ -431,7 +429,7 @@ export const updateQuestionVisibility = async (req, res) => {
     const question = await SharpQuestion.findOneAndUpdate(
       { _id: questionId, themeId },
       { isVisible },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!question) {
       return res.status(404).json({ message: "Question not found" });

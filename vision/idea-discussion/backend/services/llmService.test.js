@@ -1,6 +1,11 @@
 import OpenAI from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callLLM, testLLM } from "./llmService"; // Adjust the path if necessary
+import {
+  DEFAULT_LLM_BASE_URL,
+  callLLM,
+  getLLMClientOptions,
+  testLLM,
+} from "./llmService"; // Adjust the path if necessary
 
 // Mock the OpenAI client
 vi.mock("openai", () => {
@@ -54,7 +59,7 @@ describe("llmService", () => {
 
       expect(mockCreate).toHaveBeenCalledTimes(1);
       expect(mockCreate).toHaveBeenCalledWith({
-        model: "google/gemini-2.5-flash", // Default model
+        model: "google/gemini-3.8-flash", // Default model
         messages: messages,
       });
       expect(response).toBe("Test response");
@@ -71,7 +76,7 @@ describe("llmService", () => {
 
       expect(mockCreate).toHaveBeenCalledTimes(1);
       expect(mockCreate).toHaveBeenCalledWith({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-3.8-flash",
         messages: [
           {
             role: "user",
@@ -105,6 +110,25 @@ describe("llmService", () => {
 
       const response = await callLLM(messages, true);
       expect(response).toEqual(mockJsonResponse);
+    });
+
+    it("末尾に余分な閉じ括弧が 1 つ付いた JSON を読む", async () => {
+      const expected = { title: "題", content: "本文 {括弧} を含む" };
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: `${JSON.stringify(expected)}\n}` } }],
+      });
+
+      await expect(callLLM(messages, true)).resolves.toEqual(expected);
+    });
+
+    it("途中で切れた JSON は、括弧を外しても読めないのでエラーにする", async () => {
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: '{"title": "題", "content": {}' } }],
+      });
+
+      await expect(callLLM(messages, true)).rejects.toThrow(
+        "LLM did not return valid JSON."
+      );
     });
 
     it("should throw an error if JSON parsing fails when jsonOutput is true", async () => {
@@ -169,7 +193,7 @@ describe("llmService", () => {
 
       expect(mockCreate).toHaveBeenCalledTimes(1);
       expect(mockCreate).toHaveBeenCalledWith({
-        model: "google/gemini-2.5-flash", // Default model for testLLM
+        model: "google/gemini-3.8-flash", // Default model for testLLM
         messages: [{ role: "user", content: "Hello!" }],
       });
       expect(result).toBe(mockResponseContent);
@@ -194,7 +218,7 @@ describe("llmService", () => {
       expect(result).toBeUndefined(); // Function should return early
       expect(mockCreate).not.toHaveBeenCalled(); // API should not be called
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        "OPENROUTER_API_KEY not found in environment variables. Make sure .env is loaded correctly from the project root."
+        "LLM_API_KEY or OPENROUTER_API_KEY not found in environment variables. Make sure .env is loaded correctly from the project root."
       );
 
       // Clean up spy
@@ -239,6 +263,39 @@ describe("llmService", () => {
       );
 
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe("getLLMClientOptions", () => {
+    it("defaults to OpenRouter with OPENROUTER_API_KEY", () => {
+      expect(getLLMClientOptions({ OPENROUTER_API_KEY: "or-key" })).toEqual({
+        baseURL: DEFAULT_LLM_BASE_URL,
+        apiKey: "or-key",
+      });
+      expect(DEFAULT_LLM_BASE_URL).toBe("https://openrouter.ai/api/v1");
+    });
+
+    it("uses LLM_BASE_URL and LLM_API_KEY for another OpenAI-compatible API", () => {
+      expect(
+        getLLMClientOptions({
+          LLM_BASE_URL: "https://example.openai.azure.com/openai/v1/",
+          LLM_API_KEY: "azure-key",
+        })
+      ).toEqual({
+        baseURL: "https://example.openai.azure.com/openai/v1/",
+        apiKey: "azure-key",
+      });
+    });
+
+    it("prefers LLM_API_KEY over OPENROUTER_API_KEY", () => {
+      expect(
+        getLLMClientOptions({ LLM_API_KEY: "new", OPENROUTER_API_KEY: "old" })
+          .apiKey
+      ).toBe("new");
+    });
+
+    it("returns no key when neither is set", () => {
+      expect(getLLMClientOptions({}).apiKey).toBeUndefined();
     });
   });
 });

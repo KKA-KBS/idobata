@@ -33,6 +33,13 @@ export function buildThemeContext(theme) {
   return context;
 }
 
+// 参加者はログインしないので、端末が持つ userId（推測できない UUID）を本人の証明として使う。
+// userId は文字列でなければならない（オブジェクトを渡して照合をすり抜けるのを防ぐ）。
+const isThreadOwner = (chatThread, userId) =>
+  typeof userId === "string" &&
+  userId.length > 0 &&
+  chatThread.userId === userId;
+
 // Controller function for handling new chat messages by theme
 const handleNewMessageByTheme = async (req, res) => {
   const { themeId } = req.params;
@@ -74,11 +81,11 @@ const handleNewMessageByTheme = async (req, res) => {
           .json({ error: "Thread does not belong to the specified theme." });
       }
 
-      // Optional: Verify if the userId matches the thread's userId if needed for security
-      if (chatThread.userId !== userId) {
-        console.warn(
-          `User ID mismatch for thread ${threadId}. Request userId: ${userId}, Thread userId: ${chatThread.userId}`
-        );
+      // スレッドに書き込めるのは、そのスレッドの参加者だけ
+      if (!isThreadOwner(chatThread, userId)) {
+        return res
+          .status(403)
+          .json({ error: "このスレッドに書き込む権限がありません。" });
       }
       console.log(`Found existing chat thread with ID: ${threadId}`);
     } else {
@@ -519,6 +526,13 @@ const getThreadExtractionsByTheme = async (req, res) => {
         .json({ error: "Thread does not belong to the specified theme." });
     }
 
+    // スレッドを読めるのは、そのスレッドの参加者だけ
+    if (!isThreadOwner(chatThread, participantId(req, req.query.userId))) {
+      return res
+        .status(403)
+        .json({ error: "このスレッドを見る権限がありません。" });
+    }
+
     // Return the populated problems and solutions
     res.status(200).json({
       problems: chatThread.extractedProblemIds || [],
@@ -565,6 +579,13 @@ const getThreadMessagesByTheme = async (req, res) => {
         .json({ error: "Thread does not belong to the specified theme." });
     }
 
+    // スレッドを読めるのは、そのスレッドの参加者だけ
+    if (!isThreadOwner(chatThread, participantId(req, req.query.userId))) {
+      return res
+        .status(403)
+        .json({ error: "このスレッドを見る権限がありません。" });
+    }
+
     // Return the thread's messages
     res.status(200).json({
       threadId: chatThread._id,
@@ -588,7 +609,7 @@ const getThreadByUserAndQuestion = async (req, res) => {
   const { questionId } = req.query;
   const userId = participantId(req, req.query.userId);
 
-  if (!userId) {
+  if (!userId || typeof userId !== "string") {
     return res.status(400).json({ error: "User ID is required" });
   }
 
@@ -665,7 +686,7 @@ const getThreadByUserAndTheme = async (req, res) => {
     return res.status(400).json({ error: "Invalid theme ID format" });
   }
 
-  if (!userId) {
+  if (!userId || typeof userId !== "string") {
     return res.status(400).json({ error: "User ID is required" });
   }
 

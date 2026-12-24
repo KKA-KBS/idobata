@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { tenantPlugin } from "../plugins/tenantPlugin.js";
+import { hideSourceOrigin } from "./publicFields.js";
 
 const solutionSchema = new mongoose.Schema(
   {
@@ -49,7 +50,10 @@ const solutionSchema = new mongoose.Schema(
       index: true,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: { transform: hideSourceOrigin },
+  }
 ); // createdAt, updatedAt を自動追加
 
 solutionSchema.plugin(tenantPlugin);

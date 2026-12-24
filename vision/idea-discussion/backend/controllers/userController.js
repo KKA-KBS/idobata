@@ -1,8 +1,8 @@
 import path from "node:path";
 import User from "../models/User.js";
-import { participantId } from "../utils/participantId.js";
 import { createStorageService } from "../services/storage/storageServiceFactory.js";
 import { generateRandomDisplayName } from "../utils/displayNameGenerator.js";
+import { participantId } from "../utils/participantId.js";
 
 // IMAGES_BUCKET があれば S3。User はテナントをまたいで 1 人 1 件なので、テナントの代わりに _users の下に置く。
 // テナント ID は英小文字、数字、ハイフンだけなので _users とは重ならない。
@@ -136,11 +136,6 @@ export const uploadProfileImage = async (req, res) => {
   try {
     const userId = participantId(req, req.params.userId);
     const file = req.file;
-    console.log("Upload request:", {
-      params: req.params,
-      file: req.file,
-      body: req.body,
-    });
 
     if (!file) {
       return res.status(400).json({
@@ -154,7 +149,12 @@ export const uploadProfileImage = async (req, res) => {
     const uploadDir = process.env.IMAGES_BUCKET
       ? "profile-images"
       : path.join(process.cwd(), "uploads/profile-images");
-    const filePath = await storageService.saveFile(file, uploadDir);
+    // 拡張子は verifyImageFile が中身から判定したものを使う
+    const filePath = await storageService.saveFile(
+      file,
+      uploadDir,
+      file.detectedType.ext
+    );
 
     user.profileImagePath = filePath;
     await saveUser(user);

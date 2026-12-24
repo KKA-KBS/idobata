@@ -1,5 +1,5 @@
 # Context is the idobata repository root.
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -12,8 +12,8 @@ RUN npm install --workspace=admin
 
 COPY vision/admin vision/admin
 WORKDIR /app/vision/admin
-# ALB が /api を API コンテナへ送るので、画面と同じホストを使う。
-ENV VITE_API_BASE_URL=
+# 画面と同じホストを使う。管理者の操作は /admin/api に送る（ALB が必ず認証をかけ、API コンテナへ送る）。
+ENV VITE_API_BASE_URL=/admin
 ENV VITE_BASE_PATH=/admin/
 RUN npx vite build
 

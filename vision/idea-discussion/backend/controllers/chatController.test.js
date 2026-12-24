@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// socketService は server.js を読み込み、サーバーの起動と DB への接続をしてしまう
+vi.mock("../services/socketService.js", () => ({
+  emitNewExtraction: vi.fn(),
+  emitExtractionUpdate: vi.fn(),
+}));
+
 import { buildThemeContext } from "./chatController.js";
 
 describe("buildThemeContext", () => {
