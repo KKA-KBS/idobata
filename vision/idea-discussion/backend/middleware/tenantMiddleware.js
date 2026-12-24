@@ -17,7 +17,9 @@ function cookieValue(header, name) {
 }
 
 async function membershipsFor(sub) {
-  const { DynamoDBClient, QueryCommand } = await import("@aws-sdk/client-dynamodb");
+  const { DynamoDBClient, QueryCommand } = await import(
+    "@aws-sdk/client-dynamodb"
+  );
   const client = new DynamoDBClient({
     region: process.env.AWS_REGION || "ap-northeast-1",
   });
@@ -53,7 +55,8 @@ export async function resolveTenantId(req) {
   const chosen = memberships.find((item) => item.tenantId === requested);
 
   if (requested) {
-    if (!chosen) throw new TenantError(403, "このテナントのメンバーではありません");
+    if (!chosen)
+      throw new TenantError(403, "このテナントのメンバーではありません");
     return chosen;
   }
   if (memberships.length === 1) return memberships[0];
@@ -79,6 +82,8 @@ export function tenantMiddleware(req, res, next) {
     .catch((error) => {
       const statusCode = error.statusCode || 500;
       if (statusCode >= 500) console.error("[tenant]", error);
-      res.status(statusCode).json({ message: error.message || "テナントを解決できません" });
+      res
+        .status(statusCode)
+        .json({ message: error.message || "テナントを解決できません" });
     });
 }

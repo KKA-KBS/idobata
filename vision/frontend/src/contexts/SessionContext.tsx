@@ -55,6 +55,8 @@ export const SessionGate: React.FC<{ children: React.ReactNode }> = ({
   }
 
   return (
-    <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={session}>
+      {children}
+    </SessionContext.Provider>
   );
 };

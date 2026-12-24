@@ -44,7 +44,7 @@ export function tenantPlugin(schema) {
     if (tenantId && !this.tenantId) this.tenantId = tenantId;
   });
 
-  schema.pre("insertMany", function (next, docs) {
+  schema.pre("insertMany", (next, docs) => {
     const documents = Array.isArray(next) ? next : docs;
     const tenantId = currentTenantId();
     if (tenantId && Array.isArray(documents)) {

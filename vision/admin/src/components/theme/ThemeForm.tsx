@@ -167,7 +167,11 @@ const ThemeForm: FC<ThemeFormProps> = ({ theme, isEdit = false }) => {
     ].filter((name): name is string => name !== null);
 
     if (failed.length > 0) {
-      console.error("Failed to start some reports:", { visual, debate, report });
+      console.error("Failed to start some reports:", {
+        visual,
+        debate,
+        report,
+      });
       setQuestionsError(`${failed.join("・")}の生成開始に失敗しました。`);
     }
     if (failed.length < 3) {

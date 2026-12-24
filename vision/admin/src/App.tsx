@@ -1,5 +1,10 @@
 import React from "react";
-import { Navigate, Route, BrowserRouter as Router, Routes } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  BrowserRouter as Router,
+  Routes,
+} from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Header from "./components/layout/Header";
 import MainContent from "./components/layout/MainContent";
