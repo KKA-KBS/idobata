@@ -14,6 +14,12 @@ const MONGODB_VERSION = "7.0.50";
 process.env.MONGOMS_DISTRO ??= "ubuntu-22.04";
 
 export default async function setup({ provide }) {
+  // 用意してあるデータベース（DocumentDB など）で確かめるとき。
+  // 各テストファイルは test-（ランダムな ID）という別のデータベースを作り、終わると消す
+  if (process.env.TEST_MONGODB_URI) {
+    provide("mongoUri", process.env.TEST_MONGODB_URI);
+    return;
+  }
   const mongod = await MongoMemoryServer.create({
     binary: { version: MONGODB_VERSION },
   });
