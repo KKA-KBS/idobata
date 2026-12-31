@@ -204,9 +204,9 @@ async def search_vectors(request: SearchRequest):
         print(f"ERROR search_vectors: vector search failed: {str(query_error)}")
         raise HTTPException(status_code=500, detail=f"Vector search failed: {str(query_error)}")
 
-    # similarity には距離をそのまま入れる（小さいほど近い）
+    # 保存先が返すのは距離（小さいほど近い）。類似度は大きいほど近い値にする
     return SearchResponse(
-        results=[SearchResult(id=item_id, similarity=distance) for item_id, distance in found]
+        results=[SearchResult(id=item_id, similarity=1 - distance) for item_id, distance in found]
     )
 
 # Helper function to build the tree structure from AgglomerativeClustering results
