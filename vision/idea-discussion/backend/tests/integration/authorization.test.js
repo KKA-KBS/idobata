@@ -33,6 +33,7 @@ import {
   setTestEnv,
   startDb,
   stopDb,
+  waitFor,
 } from "./helpers.js";
 
 setTestEnv();
@@ -93,6 +94,46 @@ describe("参加者のチャットは本人しか読み書きできない", () =
       .get(`/api/themes/${themeId}/chat/threads/${threadId}/extractions`)
       .query({ userId: "user-b" })
       .expect(403);
+  });
+
+  it("管理者でなければ、テーマの会話をまとめて読めない", async () => {
+    await request(app)
+      .get(`/api/themes/${themeId}/chat/conversations`)
+      .query({ userId: "user-a" })
+      .expect(401);
+  });
+
+  it("管理者は、抽出の元になった会話を、参加者の ID なしで読める", async () => {
+    const auth = await loginAsAdminAgain();
+    const conversations = await waitFor(async () => {
+      const res = await request(app)
+        .get(`/api/themes/${themeId}/chat/conversations`)
+        .set("Authorization", auth)
+        .expect(200);
+      return res.body.length > 0 && res.body;
+    });
+    expect(conversations).toHaveLength(1);
+    const [conversation] = conversations;
+    const problems = await request(app)
+      .get(`/api/themes/${themeId}/problems`)
+      .expect(200);
+    expect(conversation.problemIds).toEqual(problems.body.map((p) => p._id));
+    expect(conversation.messages[0]).toMatchObject({
+      role: "user",
+      content: "A さんの本音です",
+    });
+    expect(conversation.messages[0].timestamp).toBeTruthy();
+    const body = JSON.stringify(conversations);
+    expect(body).not.toContain("user-a");
+    expect(body).not.toContain(threadId);
+
+    // ほかのテーマからは見えない
+    const otherThemeId = await createTheme(app, auth);
+    const other = await request(app)
+      .get(`/api/themes/${otherThemeId}/chat/conversations`)
+      .set("Authorization", auth)
+      .expect(200);
+    expect(other.body).toEqual([]);
   });
 
   it("他の参加者はスレッドに書き込めない", async () => {
