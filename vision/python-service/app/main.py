@@ -4,11 +4,12 @@ from pydantic import BaseModel, Field
 from typing import List, Dict, Optional, Any, Union
 import hmac
 import os
-import chromadb
 import numpy as np
 from sklearn.cluster import KMeans, AgglomerativeClustering
 from openai import OpenAI
 from dotenv import load_dotenv
+
+from app.vector_store import create_store, make_where
 
 load_dotenv()
 
@@ -52,36 +53,9 @@ client = OpenAI()
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 
 
-CHROMA_DB_PATH = "/data/chroma"
-print(f"DEBUG: Initializing ChromaDB with path: {CHROMA_DB_PATH}")
-
-try:
-    chroma_client = chromadb.PersistentClient(path=CHROMA_DB_PATH)
-    print(f"DEBUG: ChromaDB client initialized successfully")
-    
-    # Check if directory exists and is writable
-    import os
-    if os.path.exists(CHROMA_DB_PATH):
-        print(f"DEBUG: ChromaDB path exists: {CHROMA_DB_PATH}")
-        print(f"DEBUG: Path is {'writable' if os.access(CHROMA_DB_PATH, os.W_OK) else 'not writable'}")
-        print(f"DEBUG: Directory contents: {os.listdir(CHROMA_DB_PATH)}")
-    else:
-        print(f"WARNING: ChromaDB path does not exist: {CHROMA_DB_PATH}")
-        print(f"DEBUG: Parent directory exists: {os.path.exists(os.path.dirname(CHROMA_DB_PATH))}")
-    
-    collection = chroma_client.get_or_create_collection(
-        name="problems_solutions",
-        metadata={"hnsw:space": "cosine"}  # Use cosine similarity
-    )
-    print(f"DEBUG: ChromaDB collection initialized: {collection.name}")
-    
-    # Check collection count
-    collection_count = collection.count()
-    print(f"DEBUG: Collection contains {collection_count} items")
-    
-except Exception as e:
-    print(f"ERROR during ChromaDB initialization: {str(e)}")
-    raise e
+# ベクトルの保存先（Chroma か DocumentDB）。VECTOR_STORE で選ぶ
+store = create_store()
+print(f"DEBUG: Vector store initialized: {type(store).__name__}")
 
 class Item(BaseModel):
     id: str
@@ -204,39 +178,8 @@ async def create_embeddings(request: EmbeddingRequest):
         print(f"DEBUG: Prepared metadata for {len(metadatas)} items")
         print(f"DEBUG: First item metadata: {metadatas[0]}")
         
-        print("DEBUG: About to upsert to ChromaDB collection")
-        print(f"DEBUG: Collection name: {collection.name}")
-        print(f"DEBUG: Embeddings shape: {len(embeddings)} items, first embedding dimension: {len(embeddings[0])}")
-        
-        # Verify data types before upserting
-        print(f"DEBUG: IDs type: {type(ids)}, first ID: {ids[0]}, type: {type(ids[0])}")
-        print(f"DEBUG: Embeddings type: {type(embeddings)}, first embedding type: {type(embeddings[0])}")
-        print(f"DEBUG: Metadatas type: {type(metadatas)}, first metadata type: {type(metadatas[0])}")
-        
-        try:
-            collection.upsert(
-                embeddings=embeddings,
-                metadatas=metadatas,
-                ids=ids
-            )
-            print("DEBUG: Successfully upserted embeddings to ChromaDB")
-            
-            # Verify the embeddings were stored by querying one
-            verify_result = collection.get(
-                ids=[ids[0]],
-                include=["embeddings", "metadatas"]
-            )
-            
-            if verify_result and verify_result["ids"]:
-                print(f"DEBUG: Verified embedding storage - found ID: {verify_result['ids'][0]}")
-                print(f"DEBUG: Retrieved embedding dimensions: {len(verify_result['embeddings'][0])}")
-                print(f"DEBUG: Retrieved embedding sample: {verify_result['embeddings'][0][:5]}...")
-                print(f"DEBUG: Retrieved metadata: {verify_result['metadatas'][0]}")
-            else:
-                print("ERROR: Failed to verify embedding storage - could not retrieve the embedding")
-        except Exception as upsert_error:
-            print(f"ERROR during ChromaDB upsert: {str(upsert_error)}")
-            raise upsert_error
+        store.upsert(ids, embeddings, metadatas)
+        print(f"DEBUG: Upserted {len(ids)} embeddings")
         
         return EmbeddingResponse(
             status="success",
@@ -254,59 +197,17 @@ async def create_embeddings(request: EmbeddingRequest):
 @app.post("/api/vectors/search", response_model=SearchResponse)
 async def search_vectors(request: SearchRequest):
     print(f"DEBUG search_vectors: Received request for topicId={request.filter.topicId}, itemType={request.filter.itemType}, k={request.k}")
-    print(f"DEBUG search_vectors: Query vector sample (first 5 dims): {request.queryVector[:5]}")
-    
-    where_filter = {"$and": [{"topicId": request.filter.topicId}]}
-    
-    if request.filter.questionId:
-        where_filter["$and"].append({"questionId": request.filter.questionId})
-    
-    where_filter["$and"].append({"itemType": request.filter.itemType})
-    
-    print(f"DEBUG search_vectors: ChromaDB where_filter: {where_filter}")
     
     try:
-        results = collection.query(
-            query_embeddings=[request.queryVector],
-            n_results=request.k,
-            where=where_filter,
-            include=["distances", "metadatas", "embeddings"] # Include embeddings for debugging
-        )
-        print(f"DEBUG search_vectors: ChromaDB raw results: {results}") # Log the raw result
-        
+        found = store.search(request.queryVector, make_where(request.filter), request.k)
     except Exception as query_error:
-        print(f"ERROR search_vectors: ChromaDB query failed: {str(query_error)}")
-        raise HTTPException(status_code=500, detail=f"ChromaDB query failed: {str(query_error)}")
+        print(f"ERROR search_vectors: vector search failed: {str(query_error)}")
+        raise HTTPException(status_code=500, detail=f"Vector search failed: {str(query_error)}")
 
-    search_results = []
-    if results and results["ids"] and results["ids"][0]:
-        print(f"DEBUG search_vectors: Processing {len(results['ids'][0])} results.")
-        # Log retrieved embedding sample for the first result if available
-        if results.get("embeddings") and len(results["embeddings"]) > 0 and len(results["embeddings"][0]) > 0:
-             first_retrieved_embedding = results["embeddings"][0][0]
-             print(f"DEBUG search_vectors: First result ({results['ids'][0][0]}) embedding sample: {first_retrieved_embedding[:5]}")
-        else:
-             print("DEBUG search_vectors: Embeddings not included in results.")
-
-        # Process results
-        # Process results if they exist inside the main 'if' block
-        for i in range(len(results["ids"][0])):
-            search_results.append(
-                SearchResult(
-                    id=results["ids"][0][i],
-                    # Using distance directly as returned by ChromaDB (lower is better for cosine)
-                    similarity=float(results["distances"][0][i])
-                )
-            )
-    else:
-         # This case handles when the ChromaDB query itself returns empty lists
-         print("DEBUG search_vectors: No results found in ChromaDB response (empty lists).")
-
-    # Return the potentially populated search_results list
-    return SearchResponse(results=search_results)
-
-    # Return the potentially populated search_results list
-    return SearchResponse(results=search_results)
+    # 保存先が返すのは距離（小さいほど近い）。類似度は大きいほど近い値にする
+    return SearchResponse(
+        results=[SearchResult(id=item_id, similarity=1 - distance) for item_id, distance in found]
+    )
 
 # Helper function to build the tree structure from AgglomerativeClustering results
 def build_tree(model, item_ids):
@@ -342,27 +243,12 @@ def build_tree(model, item_ids):
 
 @app.post("/api/vectors/cluster", response_model=ClusteringResponse)
 async def cluster_vectors(request: ClusteringRequest):
-    where_filter = {"$and": [{"topicId": request.filter.topicId}]}
-    
-    if request.filter.questionId:
-        where_filter["$and"].append({"questionId": request.filter.questionId})
-    
-    where_filter["$and"].append({"itemType": request.filter.itemType})
-    
-    # Fetch all relevant embeddings first
-    # Use collection.get() for potentially better performance when fetching many items by filter
-    results = collection.get(
-        where=where_filter,
-        include=["embeddings", "metadatas"],
-        # limit=1000 # Add a limit if necessary, default might be 100
-    )
-    
-    if not results or not results["ids"]:
+    where_filter = make_where(request.filter)
+    item_ids, embeddings_list = store.fetch(where_filter)
+
+    if not item_ids:
         print(f"DEBUG cluster_vectors: No items found for filter: {where_filter}")
         return ClusteringResponse(clusters=[])
-    
-    item_ids = results["ids"]
-    embeddings_list = results["embeddings"]
 
     # Explicitly check if the list is None or empty
     if embeddings_list is None or len(embeddings_list) == 0:

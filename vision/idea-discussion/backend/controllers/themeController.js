@@ -81,8 +81,10 @@ export const getThemeById = async (req, res) => {
 const duplicateKeyResponse = (res, error) => {
   if (error?.code !== 11000) return null;
   // インデックスは tenantId との組なので、利用者が直せる項目のほうを返す
+  // DocumentDB は keyPattern を返さないので、エラー文にあるインデックスの名前から取り出す
   const field =
     Object.keys(error.keyPattern ?? {}).find((key) => key !== "tenantId") ??
+    /index: tenantId_1_(\w+)_1/.exec(error.message)?.[1] ??
     "key";
   return res
     .status(400)

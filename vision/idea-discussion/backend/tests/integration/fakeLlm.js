@@ -57,6 +57,6 @@ export async function fakeCallLLM(messages, jsonOutput, model) {
     );
   }
 
-  calls.push({ kind, model, jsonOutput });
+  calls.push({ kind, model, jsonOutput, prompt });
   return result;
 }

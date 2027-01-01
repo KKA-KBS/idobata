@@ -22,6 +22,9 @@ COPY ./vision/idea-discussion/backend ./
 FROM node:24-alpine AS production
 WORKDIR /app
 
+# DocumentDB の証明書を確かめるための、AWS の認証局の証明書。MongoDB につなぐときは使わない。
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /usr/local/share/rds-global-bundle.pem
+
 # Copy installed node_modules from the first stage
 COPY --from=backend-builder /app/node_modules ./node_modules
 
