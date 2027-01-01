@@ -54,10 +54,11 @@ const publicWrites = new Set([
   "POST /api/users/:userId/profile-image",
 ]);
 
-// 読み出しでも費用がかかるので管理者に限るもの
+// 読み出しでも、費用がかかる、または参加者の発言を含むので管理者に限るもの
 const adminReads = new Set([
   "GET /api/themes/:themeId/search",
   "GET /api/questions/:questionId/search",
+  "GET /api/themes/:themeId/chat/conversations",
 ]);
 
 const routes = routers.flatMap(([base, router]) =>
